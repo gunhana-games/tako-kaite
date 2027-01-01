@@ -76,7 +76,7 @@ const LIVE = { turbine: 1, wheel: 1, hanabi: 1 };       // 動くので いつ�
 // 目印を1つ描く。x＝足元、f＝大きさ（1で 高さ550）
 function drawMark(c, m, x, y, f) {
   c.save(); c.translate(x, y); c.scale(f, f); LW = Math.pow(f, -0.62);
-  if (TALL[m.d]) { if (f < 0.42 && !LIVE[m.d]) sprite(c, m.d, f, m.d === 'pole' ? 1530 : ['fuji', 'kili', 'ever'].includes(m.d) ? 1350 : 780, x => { x.beginPath(); x.rect(-3000, -1200, 6000, 1204); x.clip(); TALL[m.d](x); }); else { c.beginPath(); c.rect(-3000, -1200, 6000, 1204); c.clip(); TALL[m.d](c); } } else if (FLOAT[m.d]) { c.translate(0, TP); FLOAT[m.d](c, f); } LW = 1; c.restore();
+  if (TALL[m.d]) { if (f < 0.42 && !LIVE[m.d]) sprite(c, m.d, f, m.d === 'pole' ? 1530 : m.far || ['fuji', 'kili', 'ever'].includes(m.d) ? 1350 : m.d === 'bridge' ? 1530 : 780, x => { x.beginPath(); x.rect(-3000, -1200, 6000, 1204); x.clip(); TALL[m.d](x); }); else { c.beginPath(); c.rect(-3000, -1200, 6000, 1204); c.clip(); TALL[m.d](c); } } else if (FLOAT[m.d]) { c.translate(0, TP); FLOAT[m.d](c, f); } LW = 1; c.restore();
 }
 
 /* ---- 街なみ：小さい物から大きい物へ、カメラが引くたびに 入れかわる ---- */
@@ -105,9 +105,9 @@ function drawGround(c, z, nite) {                  // 高さどおりの世界�
   const h = Math.max(hOf(z), 0.5), pp = GP / h;
   if (h < 900) for (let i = 0; i < 13; i++) { const y = 210 + ((ph(i) * 900 + z * 2600 + i * 71) % 900) - 120, x = ((ph(i + 20) * 1000 + S.real * 9 + (S.flow || 0) * 16) % 1000) - 140; if (i % 2) cloud(c, x, y, 34 + ph(i + 2) * 34, 300 + i, nite ? '#6f78ad' : '#fffdf8', 0.8 * clamp((900 - h) / 500, 0, 1)); }
   const L = (S.marks || C().marks).map(m => ({ m, f: m.h / h })).filter(o => o.f > 0.028 && o.f < 5).sort((a, b) => b.f - a.f);
-  const far = L.filter(o => ['fuji', 'kili', 'ever', 'falls'].includes(o.m.d)), rest = L.filter(o => !far.includes(o)), put = o => { const { m, f } = o, big = far.includes(o), a = Math.min(big ? clamp((2.3 - f) / 0.8, 0, 1) : TALL[m.d] ? clamp((3.1 - f) / 1, 0, 1) : clamp((3 - f) / 0.6, 0, 1), clamp((f - 0.028) / 0.03, 0, 1)); if (a <= 0) return; const x = CX + (m.k || 0) * GP * f, y = GY + (TALL[m.d] ? curveAt(h) * Math.pow((x - W / 2) / (W / 2), 2) + 4 : 0); if (x < -1600 || x > 2400) return; if (!TALL[m.d] && y - 550 * f < -420) return; c.save(); c.globalAlpha = a; drawMark(c, m, x, y, f * GP / 550); c.restore(); };
-  far.forEach(put); drawLand(c, h, nite); rest.forEach(put);
-  if (nite) { c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = '#98a2d8'; c.fillRect(-20, -20, W + 40, H + 40); c.restore(); }
+  const far = L.filter(o => o.m.far || ['fuji', 'kili', 'ever', 'falls'].includes(o.m.d)), rest = L.filter(o => !far.includes(o)), put = (o, glow) => { const { m, f } = o, big = far.includes(o), a = Math.min(big ? clamp((2.3 - f) / 0.8, 0, 1) : TALL[m.d] ? clamp((3.1 - f) / 1, 0, 1) : clamp((3 - f) / 0.6, 0, 1), clamp((f - 0.028) / 0.03, 0, 1)); if (a <= 0) return; const x = CX + (m.k || 0) * GP * f, y = GY + (TALL[m.d] ? curveAt(h) * Math.pow((x - W / 2) / (W / 2), 2) + 4 : 0); if (x < -1600 || x > 2400) return; if (!TALL[m.d] && y - 550 * f < -420) return; c.save(); c.globalAlpha = a; if (glow === 1) { const s = f * GP / 550; c.translate(x, y); c.scale(s, s); LW = Math.pow(s, -0.62); GK = clamp((f - 0.06) * 1.5, 0, 1); if (GLOW[m.d]) GLOW[m.d](c); else glowAt(c, 0, TALL[m.d] ? -300 : TP, 420, '#ffb36a', 0.2); LW = 1; GK = 1; } else drawMark(c, m, x, y, f * GP / 550); c.restore(); };
+  far.forEach(o => put(o)); drawLand(c, h, nite); rest.forEach(o => nite && o.m.lit || put(o));
+  if (nite) { c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = '#98a2d8'; c.fillRect(-20, -20, W + 40, H + 40); c.restore(); glowAt(c, 610, 330 + z * 120, 120, '#fff0c0', 0.5); drawFesta(c, h); L.forEach(o => { if (o.m.lit) { if (!/^(hana|drone|niji|yakou|ryusei|blue|sprite|fire|jetn)/.test(o.m.d)) put(o, 1); put(o); } else if (GLOW[o.m.d]) put(o, 1); }); }
 }
 
 /* ---- 風：画面を流れる線・こいのぼり・風の帯 ---- */
